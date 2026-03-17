@@ -577,6 +577,7 @@ export function createHooksRequestHandler(
             normalized.value.sessionKey ?? hooksConfig.sessionPolicy.defaultSessionKey ?? null,
           message: normalized.value.message,
           name: normalized.value.name,
+          forkMainSession: normalized.value.forkMainSession,
           wakeMode: normalized.value.wakeMode,
           deliver: normalized.value.deliver,
           channel: normalized.value.channel,

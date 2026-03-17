@@ -68,6 +68,7 @@ Payload:
   "name": "Email",
   "agentId": "hooks",
   "sessionKey": "hook:email:msg-123",
+  "forkMainSession": true,
   "wakeMode": "now",
   "deliver": true,
   "channel": "last",
@@ -82,6 +83,7 @@ Payload:
 - `name` optional (string): Human-readable name for the hook (e.g., "GitHub"), used as a prefix in session summaries.
 - `agentId` optional (string): Route this hook to a specific agent. Unknown IDs fall back to the default agent. When set, the hook runs using the resolved agent's workspace and configuration.
 - `sessionKey` optional (string): The key used to identify the agent's session. By default this field is rejected unless `hooks.allowRequestSessionKey=true`.
+- `forkMainSession` optional (boolean): Start the hook run in a fresh fork of the target agent's main session. This preserves main-session context for the run without writing the reply back into the main session.
 - `wakeMode` optional (`now` | `next-heartbeat`): Whether to trigger an immediate heartbeat (default `now`) or wait for the next periodic check.
 - `deliver` optional (boolean): If `true`, the agent's response will be sent to the messaging channel. Defaults to `true`. Responses that are only heartbeat acknowledgments are automatically skipped.
 - `channel` optional (string): The messaging channel for delivery. One of: `last`, `whatsapp`, `telegram`, `discord`, `slack`, `mattermost` (plugin), `signal`, `imessage`, `msteams`. Defaults to `last`.
@@ -93,6 +95,7 @@ Payload:
 Effect:
 
 - Runs an **isolated** agent turn (own session key)
+- Can optionally start from a fresh **fork of the target agent's main session**
 - Always posts a summary into the **main** session
 - If `wakeMode=now`, triggers an immediate heartbeat
 

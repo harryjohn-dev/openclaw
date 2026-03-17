@@ -14,12 +14,14 @@ import {
   errorShape,
   validateSessionsCompactParams,
   validateSessionsDeleteParams,
+  validateSessionsForkParams,
   validateSessionsListParams,
   validateSessionsPatchParams,
   validateSessionsPreviewParams,
   validateSessionsResetParams,
   validateSessionsResolveParams,
 } from "../protocol/index.js";
+import { performGatewaySessionFork } from "../session-fork-service.js";
 import {
   archiveSessionTranscriptsForSession,
   cleanupSessionBeforeMutation,
@@ -37,6 +39,7 @@ import {
   resolveSessionModelRef,
   resolveSessionTranscriptCandidates,
   type SessionsPatchResult,
+  type SessionsForkResult,
   type SessionsPreviewEntry,
   type SessionsPreviewResult,
   readSessionMessages,
@@ -70,7 +73,7 @@ function resolveGatewaySessionTargetFromKey(key: string) {
 }
 
 function rejectWebchatSessionMutation(params: {
-  action: "patch" | "delete";
+  action: "patch" | "delete" | "fork";
   client: GatewayClient | null;
   isWebchatConnect: (params: GatewayClient["connect"] | null | undefined) => boolean;
   respond: RespondFn;
@@ -226,6 +229,24 @@ export const sessionsHandlers: GatewayRequestHandlers = {
       },
     };
     respond(true, result, undefined);
+  },
+  "sessions.fork": async ({ params, respond, client, isWebchatConnect }) => {
+    if (!assertValidParams(params, validateSessionsForkParams, "sessions.fork", respond)) {
+      return;
+    }
+    const p = params;
+    if (rejectWebchatSessionMutation({ action: "fork", client, isWebchatConnect, respond })) {
+      return;
+    }
+    const result = await performGatewaySessionFork({
+      sourceKey: p.sourceKey,
+      targetKey: p.targetKey,
+    });
+    if (!result.ok) {
+      respond(false, undefined, result.error);
+      return;
+    }
+    respond(true, result.result satisfies SessionsForkResult, undefined);
   },
   "sessions.reset": async ({ params, respond }) => {
     if (!assertValidParams(params, validateSessionsResetParams, "sessions.reset", respond)) {

@@ -8,6 +8,7 @@ import * as jsonFiles from "../../infra/json-files.js";
 import type { OpenClawConfig } from "../config.js";
 import {
   clearSessionStoreCacheForTest,
+  cloneSessionEntryForFork,
   loadSessionStore,
   mergeSessionEntry,
   resolveAndPersistSessionFile,
@@ -519,5 +520,26 @@ describe("resolveAndPersistSessionFile", () => {
     expect(result.sessionEntry.sessionId).toBe(sessionId);
     const saved = loadSessionStore(fixture.storePath(), { skipCache: true });
     expect(saved[sessionKey]?.sessionFile).toBe(fallbackSessionFile);
+  });
+});
+
+describe("cloneSessionEntryForFork", () => {
+  it("fork has no label", () => {
+    const baseEntry: SessionEntry = {
+      sessionId: "base-id",
+      sessionFile: "/path/base.jsonl",
+      updatedAt: 100,
+      label: "Main session",
+    };
+    const next = cloneSessionEntryForFork({
+      baseEntry,
+      sourceKey: "agent:main:main",
+      sessionId: "fork-id",
+      sessionFile: "/path/fork.jsonl",
+      updatedAt: 200,
+    });
+    expect(next.sessionId).toBe("fork-id");
+    expect(next.forkOf).toBe("agent:main:main");
+    expect(next.label).toBeUndefined();
   });
 });

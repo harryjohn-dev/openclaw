@@ -274,7 +274,9 @@ export const en: TranslationMap = {
       session: "Session",
       main: "Main",
       isolated: "Isolated",
-      sessionHelp: "Main posts a system event. Isolated runs a dedicated agent turn.",
+      forkMain: "Fork main",
+      sessionHelp:
+        "Main posts a system event. Isolated runs a fresh agent turn. Fork main runs a turn in a fresh copy of this agent's main session.",
       wakeMode: "Wake mode",
       now: "Now",
       nextHeartbeat: "Next heartbeat",

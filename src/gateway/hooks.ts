@@ -205,6 +205,7 @@ export type HookAgentPayload = {
   idempotencyKey?: string;
   wakeMode: "now" | "next-heartbeat";
   sessionKey?: string;
+  forkMainSession?: boolean;
   deliver: boolean;
   channel: HookMessageChannel;
   to?: string;
@@ -353,6 +354,18 @@ export function normalizeHookDispatchSessionKey(params: {
   return parsed.rest;
 }
 
+function resolveHookForkMainSession(
+  payload: Record<string, unknown>,
+): { ok: true; value: boolean } | { ok: false; error: string } {
+  if (payload.forkMainSession === true) {
+    return { ok: true, value: true };
+  }
+  if (payload.forkMainSession !== undefined && payload.forkMainSession !== false) {
+    return { ok: false, error: "forkMainSession must be a boolean" };
+  }
+  return { ok: true, value: false };
+}
+
 export function normalizeAgentPayload(payload: Record<string, unknown>):
   | {
       ok: true;
@@ -373,6 +386,10 @@ export function normalizeAgentPayload(payload: Record<string, unknown>):
   const sessionKeyRaw = payload.sessionKey;
   const sessionKey =
     typeof sessionKeyRaw === "string" && sessionKeyRaw.trim() ? sessionKeyRaw.trim() : undefined;
+  const forkMainSession = resolveHookForkMainSession(payload);
+  if (!forkMainSession.ok) {
+    return { ok: false, error: forkMainSession.error };
+  }
   const channel = resolveHookChannel(payload.channel);
   if (!channel) {
     return { ok: false, error: getHookChannelError() };
@@ -402,6 +419,7 @@ export function normalizeAgentPayload(payload: Record<string, unknown>):
       idempotencyKey,
       wakeMode,
       sessionKey,
+      forkMainSession: forkMainSession.value,
       deliver,
       channel,
       to,

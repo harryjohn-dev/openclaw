@@ -1,6 +1,6 @@
 import { toNumber } from "../format.ts";
 import type { GatewayBrowserClient } from "../gateway.ts";
-import type { SessionsListResult } from "../types.ts";
+import type { SessionsForkResult, SessionsListResult } from "../types.ts";
 
 export type SessionsState = {
   client: GatewayBrowserClient | null;
@@ -128,4 +128,30 @@ export async function deleteSessionAndRefresh(state: SessionsState, key: string)
   }
   await loadSessions(state);
   return true;
+}
+
+export async function forkSession(
+  state: SessionsState,
+  sourceKey: string,
+  opts?: { targetKey?: string },
+): Promise<SessionsForkResult | null> {
+  if (!state.client || !state.connected) {
+    return null;
+  }
+  if (state.sessionsLoading) {
+    return null;
+  }
+  state.sessionsError = null;
+  try {
+    const params: Record<string, unknown> = { sourceKey };
+    if (opts?.targetKey?.trim()) {
+      params.targetKey = opts.targetKey.trim();
+    }
+    const result = await state.client.request<SessionsForkResult>("sessions.fork", params);
+    await loadSessions(state);
+    return result ?? null;
+  } catch (err) {
+    state.sessionsError = String(err);
+    return null;
+  }
 }

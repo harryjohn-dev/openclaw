@@ -76,6 +76,8 @@ export type SessionEntry = {
   sessionId: string;
   updatedAt: number;
   sessionFile?: string;
+  /** Source session key this session was forked from. */
+  forkOf?: string;
   /** Parent session key that spawned this session (used for sandbox session-tool scoping). */
   spawnedBy?: string;
   /** Workspace inherited by spawned sessions and reused on later turns for the same child session. */
@@ -288,6 +290,40 @@ export function mergeSessionEntryPreserveActivity(
   return mergeSessionEntryWithPolicy(existing, patch, {
     policy: "preserve-activity",
   });
+}
+
+/**
+ * Build a session entry for a fork: copy base entry then set fork identity.
+ * When clearDeliveryState is true, also clears systemSent and delivery routing
+ * (lastChannel, lastTo, etc.) for use in cron/isolated runs.
+ */
+export function cloneSessionEntryForFork(params: {
+  baseEntry?: SessionEntry;
+  sourceKey: string;
+  sessionId: string;
+  sessionFile: string;
+  updatedAt?: number;
+  /** If true, clear delivery state so the fork starts with no delivery routing. Default false. */
+  clearDeliveryState?: boolean;
+}): SessionEntry {
+  const updatedAt = params.updatedAt ?? Date.now();
+  const next: SessionEntry = {
+    ...params.baseEntry,
+    sessionId: params.sessionId,
+    updatedAt,
+    sessionFile: params.sessionFile,
+    forkOf: params.sourceKey,
+  };
+  delete next.label;
+  if (params.clearDeliveryState) {
+    next.systemSent = false;
+    next.lastChannel = undefined;
+    next.lastTo = undefined;
+    next.lastAccountId = undefined;
+    next.lastThreadId = undefined;
+    next.deliveryContext = undefined;
+  }
+  return next;
 }
 
 export function resolveFreshSessionTotalTokens(

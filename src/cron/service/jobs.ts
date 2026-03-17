@@ -134,6 +134,7 @@ function resolveEveryAnchorMs(params: {
 export function assertSupportedJobSpec(job: Pick<CronJob, "sessionTarget" | "payload">) {
   const isIsolatedLike =
     job.sessionTarget === "isolated" ||
+    job.sessionTarget === "fork-main" ||
     job.sessionTarget === "current" ||
     job.sessionTarget.startsWith("session:");
   if (job.sessionTarget === "main" && job.payload.kind !== "systemEvent") {
@@ -196,6 +197,7 @@ function assertDeliverySupport(job: Pick<CronJob, "sessionTarget" | "delivery">)
   }
   const isIsolatedLike =
     job.sessionTarget === "isolated" ||
+    job.sessionTarget === "fork-main" ||
     job.sessionTarget === "current" ||
     job.sessionTarget.startsWith("session:");
   if (!isIsolatedLike) {
@@ -617,6 +619,7 @@ export function applyJobPatch(
     const legacyDeliveryPatch = buildLegacyDeliveryPatch(patch.payload);
     const isIsolatedLike =
       job.sessionTarget === "isolated" ||
+      job.sessionTarget === "fork-main" ||
       job.sessionTarget === "current" ||
       job.sessionTarget.startsWith("session:");
     if (legacyDeliveryPatch && isIsolatedLike && job.payload.kind === "agentTurn") {

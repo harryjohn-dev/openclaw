@@ -208,6 +208,30 @@ describe("gateway server hooks", () => {
     });
   });
 
+  test("maps webhook main-session forks onto shared cron session semantics", async () => {
+    testState.hooksConfig = { enabled: true, token: HOOK_TOKEN, allowRequestSessionKey: true };
+    setMainAndHooksAgents();
+    mockIsolatedRunOkOnce();
+
+    await withGatewayServer(async ({ port }) => {
+      const response = await postHook(port, "/hooks/agent", {
+        message: "Do it",
+        name: "Email",
+        sessionKey: "hook:email-1",
+        forkMainSession: true,
+      });
+      expect(response.status).toBe(200);
+      await waitForSystemEvent();
+      const call = (cronIsolatedRun.mock.calls[0] as unknown[] | undefined)?.[0] as {
+        sessionKey?: string;
+        job?: { sessionTarget?: string };
+      };
+      expect(call?.sessionKey).toBe("hook:email-1");
+      expect(call?.job?.sessionTarget).toBe("fork-main");
+      drainSystemEvents(resolveMainKey());
+    });
+  });
+
   test("rejects request sessionKey unless hooks.allowRequestSessionKey is enabled", async () => {
     testState.hooksConfig = { enabled: true, token: HOOK_TOKEN };
     await withGatewayServer(async ({ port }) => {

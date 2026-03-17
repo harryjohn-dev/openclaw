@@ -43,6 +43,7 @@ export type SessionsProps = {
     },
   ) => void;
   onDelete: (key: string) => void;
+  onFork: (key: string) => void;
 };
 
 const THINK_LEVELS = ["", "off", "minimal", "low", "medium", "high", "xhigh"] as const;
@@ -334,6 +335,7 @@ export function renderSessions(props: SessionsProps) {
                         props.basePath,
                         props.onPatch,
                         props.onDelete,
+                        props.onFork,
                         props.onActionsOpenChange,
                         props.actionsOpenKey,
                         props.loading,
@@ -388,6 +390,7 @@ function renderRow(
   basePath: string,
   onPatch: SessionsProps["onPatch"],
   onDelete: SessionsProps["onDelete"],
+  onFork: SessionsProps["onFork"],
   onActionsOpenChange: (key: string | null) => void,
   actionsOpenKey: string | null,
   disabled: boolean,
@@ -555,6 +558,15 @@ function renderRow(
                           `
                         : nothing
                     }
+                    <button
+                      type="button"
+                      @click=${() => {
+                        onActionsOpenChange(null);
+                        onFork(row.key);
+                      }}
+                    >
+                      Fork session
+                    </button>
                     <button
                       type="button"
                       class="danger"

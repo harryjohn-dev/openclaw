@@ -41,14 +41,15 @@ import {
 import type { CliDeps } from "../../cli/outbound-send-deps.js";
 import type { OpenClawConfig } from "../../config/config.js";
 import {
-  resolveSessionTranscriptPath,
+  resolveSessionFilePath,
+  resolveSessionFilePathOptions,
   setSessionRuntimeModel,
   updateSessionStore,
 } from "../../config/sessions.js";
 import type { AgentDefaultsConfig } from "../../config/types.js";
 import { registerAgentRunContext } from "../../infra/agent-events.js";
 import { logWarn } from "../../logger.js";
-import { normalizeAgentId } from "../../routing/session-key.js";
+import { buildAgentMainSessionKey, normalizeAgentId } from "../../routing/session-key.js";
 import {
   buildSafeExternalPrompt,
   detectSuspiciousPatterns,
@@ -358,13 +359,21 @@ export async function runCronIsolatedAgentTurn(params: {
     }
   }
   const now = Date.now();
+  const forkSourceSessionKey =
+    params.job.sessionTarget === "fork-main"
+      ? buildAgentMainSessionKey({
+          agentId,
+          mainKey: params.cfg.session?.mainKey,
+        })
+      : undefined;
   const cronSession = resolveCronSession({
     cfg: params.cfg,
     sessionKey: agentSessionKey,
     agentId,
     nowMs: now,
     // Isolated cron runs must not carry prior turn context across executions.
-    forceNew: params.job.sessionTarget === "isolated",
+    forceNew: params.job.sessionTarget === "isolated" || params.job.sessionTarget === "fork-main",
+    forkSourceSessionKey,
   });
   const runSessionId = cronSession.sessionEntry.sessionId;
   const runSessionKey = baseSessionKey.startsWith("cron:")
@@ -552,7 +561,17 @@ export async function runCronIsolatedAgentTurn(params: {
   const runStartedAt = Date.now();
   let runEndedAt = runStartedAt;
   try {
-    const sessionFile = resolveSessionTranscriptPath(cronSession.sessionEntry.sessionId, agentId);
+    // Use the same sessions dir as the store so forked transcripts (entry.sessionFile)
+    // resolve correctly when session.store is customized.
+    const sessionPathOpts = resolveSessionFilePathOptions({
+      agentId,
+      storePath: cronSession.storePath,
+    }) ?? { agentId };
+    const sessionFile = resolveSessionFilePath(
+      cronSession.sessionEntry.sessionId,
+      cronSession.sessionEntry,
+      sessionPathOpts,
+    );
     const resolvedVerboseLevel =
       normalizeVerboseLevel(cronSession.sessionEntry.verboseLevel) ??
       normalizeVerboseLevel(agentCfg?.verboseDefault) ??

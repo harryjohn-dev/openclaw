@@ -198,9 +198,14 @@ export function registerCronAddCommand(cron: Command) {
             sessionTarget.toLowerCase().startsWith("session:") &&
             sessionTarget.slice(8).trim().length > 0;
           const isIsolatedLikeSessionTarget =
-            sessionTarget === "isolated" || sessionTarget === "current" || isCustomSessionTarget;
+            sessionTarget === "isolated" ||
+            sessionTarget === "fork-main" ||
+            sessionTarget === "current" ||
+            isCustomSessionTarget;
           if (sessionTarget !== "main" && !isIsolatedLikeSessionTarget) {
-            throw new Error("--session must be main, isolated, current, or session:<id>");
+            throw new Error(
+              "--session must be main, isolated, fork-main, current, or session:<id>",
+            );
           }
 
           if (opts.deleteAfterRun && opts.keepAfterRun) {
@@ -211,7 +216,9 @@ export function registerCronAddCommand(cron: Command) {
             throw new Error("Main jobs require --system-event (systemEvent).");
           }
           if (isIsolatedLikeSessionTarget && payload.kind !== "agentTurn") {
-            throw new Error("Isolated/current/custom-session jobs require --message (agentTurn).");
+            throw new Error(
+              "Isolated/fork-main/current/custom-session jobs require --message (agentTurn).",
+            );
           }
           if (
             (opts.announce || typeof opts.deliver === "boolean") &&

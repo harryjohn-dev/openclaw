@@ -268,7 +268,9 @@ export const zh_CN: TranslationMap = {
       session: "会话",
       main: "主会话",
       isolated: "隔离会话",
-      sessionHelp: "主会话发布系统事件。隔离会话运行独立的代理轮次。",
+      forkMain: "派生主会话",
+      sessionHelp:
+        "主会话发布系统事件。隔离会话运行独立的代理轮次。派生主会话在代理主会话的副本中运行轮次。",
       wakeMode: "唤醒模式",
       now: "立即",
       nextHeartbeat: "下次心跳",

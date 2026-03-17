@@ -56,6 +56,7 @@ const BASE_METHODS = [
   "sessions.list",
   "sessions.preview",
   "sessions.patch",
+  "sessions.fork",
   "sessions.reset",
   "sessions.delete",
   "sessions.compact",

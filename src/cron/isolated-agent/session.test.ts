@@ -1,11 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenClawConfig } from "../../config/config.js";
 
-vi.mock("../../config/sessions.js", () => ({
-  loadSessionStore: vi.fn(),
-  resolveStorePath: vi.fn().mockReturnValue("/tmp/test-store.json"),
-  evaluateSessionFreshness: vi.fn().mockReturnValue({ fresh: true }),
-  resolveSessionResetPolicy: vi.fn().mockReturnValue({ mode: "idle", idleMinutes: 60 }),
+vi.mock("../../config/sessions.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../config/sessions.js")>();
+  return {
+    ...actual,
+    loadSessionStore: vi.fn(),
+    resolveStorePath: vi.fn().mockReturnValue("/tmp/test-store.json"),
+    evaluateSessionFreshness: vi.fn().mockReturnValue({ fresh: true }),
+    resolveSessionResetPolicy: vi.fn().mockReturnValue({ mode: "idle", idleMinutes: 60 }),
+  };
+});
+
+vi.mock("../../auto-reply/reply/session-fork.js", () => ({
+  forkSessionFromParent: vi.fn(),
 }));
 
 vi.mock("../../agents/bootstrap-cache.js", () => ({
@@ -18,6 +26,7 @@ vi.mock("../../agents/bootstrap-cache.js", () => ({
 }));
 
 import { clearBootstrapSnapshot } from "../../agents/bootstrap-cache.js";
+import { forkSessionFromParent } from "../../auto-reply/reply/session-fork.js";
 import { loadSessionStore, evaluateSessionFreshness } from "../../config/sessions.js";
 import { resolveCronSession } from "./session.js";
 
@@ -30,13 +39,19 @@ type MockSessionStoreEntry = Partial<SessionStoreEntry>;
 function resolveWithStoredEntry(params?: {
   sessionKey?: string;
   entry?: MockSessionStoreEntry;
+  forkSourceSessionKey?: string;
+  forkSourceEntry?: MockSessionStoreEntry;
   forceNew?: boolean;
   fresh?: boolean;
 }) {
   const sessionKey = params?.sessionKey ?? "webhook:stable-key";
-  const store: SessionStore = params?.entry
-    ? ({ [sessionKey]: params.entry as SessionStoreEntry } as SessionStore)
-    : {};
+  const store: SessionStore = {} as SessionStore;
+  if (params?.entry) {
+    store[sessionKey] = params.entry as SessionStoreEntry;
+  }
+  if (params?.forkSourceSessionKey && params.forkSourceEntry) {
+    store[params.forkSourceSessionKey] = params.forkSourceEntry as SessionStoreEntry;
+  }
   vi.mocked(loadSessionStore).mockReturnValue(store);
   vi.mocked(evaluateSessionFreshness).mockReturnValue({ fresh: params?.fresh ?? true });
 
@@ -46,12 +61,14 @@ function resolveWithStoredEntry(params?: {
     agentId: "main",
     nowMs: NOW_MS,
     forceNew: params?.forceNew,
+    forkSourceSessionKey: params?.forkSourceSessionKey,
   });
 }
 
 describe("resolveCronSession", () => {
   beforeEach(() => {
     vi.mocked(clearBootstrapSnapshot).mockReset();
+    vi.mocked(forkSessionFromParent).mockReset();
   });
 
   it("preserves modelOverride and providerOverride from existing session entry", () => {
@@ -158,6 +175,41 @@ describe("resolveCronSession", () => {
       expect(result.sessionEntry.modelOverride).toBe("sonnet-4");
       expect(result.sessionEntry.providerOverride).toBe("anthropic");
       expect(clearBootstrapSnapshot).toHaveBeenCalledWith("webhook:stable-key");
+    });
+
+    it("forks new sessions from the requested parent when forkSourceSessionKey is set", () => {
+      vi.mocked(forkSessionFromParent).mockReturnValue({
+        sessionId: "forked-session-id",
+        sessionFile: "/tmp/forked-session.jsonl",
+      });
+
+      const result = resolveWithStoredEntry({
+        sessionKey: "hook:email:1",
+        forkSourceSessionKey: "agent:hooks:main",
+        forkSourceEntry: {
+          sessionId: "main-session-id",
+          updatedAt: NOW_MS - 500,
+          modelOverride: "gpt-5.2-mini",
+          providerOverride: "openai",
+          lastChannel: "telegram" as never,
+          lastTo: "123",
+        },
+        forceNew: true,
+      });
+
+      expect(forkSessionFromParent).toHaveBeenCalledWith({
+        parentEntry: expect.objectContaining({ sessionId: "main-session-id" }),
+        agentId: "main",
+        sessionsDir: "/tmp",
+      });
+      expect(result.isNewSession).toBe(true);
+      expect(result.sessionEntry.sessionId).toBe("forked-session-id");
+      expect(result.sessionEntry.sessionFile).toBe("/tmp/forked-session.jsonl");
+      expect(result.sessionEntry.forkOf).toBe("agent:hooks:main");
+      expect(result.sessionEntry.modelOverride).toBe("gpt-5.2-mini");
+      expect(result.sessionEntry.providerOverride).toBe("openai");
+      expect(result.sessionEntry.lastChannel).toBeUndefined();
+      expect(result.sessionEntry.lastTo).toBeUndefined();
     });
 
     it("clears delivery routing metadata and deliveryContext when forceNew is true", () => {

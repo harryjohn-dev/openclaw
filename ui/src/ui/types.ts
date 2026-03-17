@@ -369,6 +369,7 @@ export type AgentsFilesSetResult = {
 
 export type GatewaySessionRow = {
   key: string;
+  forkOf?: string;
   spawnedBy?: string;
   kind: "direct" | "group" | "global" | "unknown";
   label?: string;
@@ -409,6 +410,14 @@ export type SessionsPatchResult = SessionsPatchResultBase<{
     modelProvider?: string;
     model?: string;
   };
+};
+
+export type SessionsForkResult = SessionsPatchResultBase<{
+  sessionId: string;
+  updatedAt?: number;
+  forkOf?: string;
+}> & {
+  sourceKey: string;
 };
 
 export type {

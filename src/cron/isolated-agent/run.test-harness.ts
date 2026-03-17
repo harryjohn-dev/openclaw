@@ -213,6 +213,7 @@ vi.mock("../../config/sessions.js", async (importOriginal) => {
   return {
     ...actual,
     resolveAgentMainSessionKey: vi.fn().mockReturnValue("main:default"),
+    resolveSessionFilePath: vi.fn().mockReturnValue("/tmp/transcript.jsonl"),
     resolveSessionTranscriptPath: vi.fn().mockReturnValue("/tmp/transcript.jsonl"),
     setSessionRuntimeModel: vi.fn(),
     updateSessionStore: updateSessionStoreMock,

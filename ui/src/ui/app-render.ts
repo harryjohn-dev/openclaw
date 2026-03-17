@@ -13,6 +13,7 @@ import {
   renderChatSessionSelect,
   renderTab,
   renderSidebarConnectionStatus,
+  switchChatSession,
   renderTopbarThemeModeToggle,
 } from "./app-render.helpers.ts";
 import type { AppViewState } from "./app-view-state.ts";
@@ -69,7 +70,12 @@ import {
 import { loadLogs } from "./controllers/logs.ts";
 import { loadNodes } from "./controllers/nodes.ts";
 import { loadPresence } from "./controllers/presence.ts";
-import { deleteSessionAndRefresh, loadSessions, patchSession } from "./controllers/sessions.ts";
+import {
+  deleteSessionAndRefresh,
+  forkSession,
+  loadSessions,
+  patchSession,
+} from "./controllers/sessions.ts";
 import {
   installSkill,
   loadSkills,
@@ -762,6 +768,14 @@ export function renderApp(state: AppViewState) {
                   onRefresh: () => loadSessions(state),
                   onPatch: (key, patch) => patchSession(state, key, patch),
                   onDelete: (key) => deleteSessionAndRefresh(state, key),
+                  onFork: async (key) => {
+                    const result = await forkSession(state, key);
+                    if (!result?.key) {
+                      return;
+                    }
+                    state.tab = "chat";
+                    switchChatSession(state, result.key);
+                  },
                 }),
               )
             : nothing
@@ -1395,6 +1409,13 @@ export function renderApp(state: AppViewState) {
                 onAbort: () => void state.handleAbortChat(),
                 onQueueRemove: (id) => state.removeQueuedMessage(id),
                 onNewSession: () => state.handleSendChat("/new", { restoreDraft: true }),
+                onForkSession: async () => {
+                  const result = await forkSession(state, state.sessionKey);
+                  if (!result?.key) {
+                    return;
+                  }
+                  switchChatSession(state, result.key);
+                },
                 onClearHistory: async () => {
                   if (!state.client || !state.connected) {
                     return;

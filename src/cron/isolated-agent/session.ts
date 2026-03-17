@@ -1,7 +1,10 @@
 import crypto from "node:crypto";
+import path from "node:path";
 import { clearBootstrapSnapshotOnSessionRollover } from "../../agents/bootstrap-cache.js";
+import { forkSessionFromParent } from "../../auto-reply/reply/session-fork.js";
 import type { OpenClawConfig } from "../../config/config.js";
 import {
+  cloneSessionEntryForFork,
   evaluateSessionFreshness,
   loadSessionStore,
   resolveSessionResetPolicy,
@@ -15,6 +18,7 @@ export function resolveCronSession(params: {
   nowMs: number;
   agentId: string;
   forceNew?: boolean;
+  forkSourceSessionKey?: string;
 }) {
   const sessionCfg = params.cfg.session;
   const storePath = resolveStorePath(sessionCfg?.store, {
@@ -22,6 +26,8 @@ export function resolveCronSession(params: {
   });
   const store = loadSessionStore(storePath);
   const entry = store[params.sessionKey];
+  const forkSourceKey = params.forkSourceSessionKey?.trim();
+  const forkSourceEntry = forkSourceKey ? store[forkSourceKey] : undefined;
 
   // Check if we can reuse an existing session
   let sessionId: string;
@@ -64,7 +70,7 @@ export function resolveCronSession(params: {
     previousSessionId: isNewSession ? entry?.sessionId : undefined,
   });
 
-  const sessionEntry: SessionEntry = {
+  let sessionEntry: SessionEntry = {
     // Preserve existing per-session overrides even when rolling to a new sessionId.
     ...entry,
     // Always update these core fields
@@ -85,5 +91,22 @@ export function resolveCronSession(params: {
       deliveryContext: undefined,
     }),
   };
+  if (isNewSession && forkSourceKey && forkSourceEntry?.sessionId) {
+    const forked = forkSessionFromParent({
+      parentEntry: forkSourceEntry,
+      agentId: params.agentId,
+      sessionsDir: path.dirname(storePath),
+    });
+    if (forked) {
+      sessionEntry = cloneSessionEntryForFork({
+        baseEntry: entry ?? forkSourceEntry,
+        sourceKey: forkSourceKey,
+        sessionId: forked.sessionId,
+        sessionFile: forked.sessionFile,
+        updatedAt: params.nowMs,
+        clearDeliveryState: true,
+      });
+    }
+  }
   return { storePath, store, sessionEntry, systemSent, isNewSession };
 }

@@ -799,6 +799,7 @@ export function renderCron(props: CronProps) {
                 >
                   <option value="main">${t("cron.form.main")}</option>
                   <option value="isolated">${t("cron.form.isolated")}</option>
+                  <option value="fork-main">${t("cron.form.forkMain")}</option>
                 </select>
                 <div class="cron-help">${t("cron.form.sessionHelp")}</div>
               </label>

@@ -227,8 +227,9 @@ export const es: TranslationMap = {
       session: "Sesión",
       main: "Principal",
       isolated: "Aislada",
+      forkMain: "Bifurcar principal",
       sessionHelp:
-        "Principal publica un evento del sistema. Aislada ejecuta un turno dedicado del agente.",
+        "Principal publica un evento del sistema. Aislada ejecuta un turno dedicado. Bifurcar principal ejecuta un turno en una copia de la sesión principal del agente.",
       wakeMode: "Modo de activación",
       now: "Ahora",
       nextHeartbeat: "Próximo latido",

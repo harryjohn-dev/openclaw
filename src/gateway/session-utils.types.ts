@@ -15,6 +15,7 @@ export type GatewaySessionsDefaults = {
 
 export type GatewaySessionRow = {
   key: string;
+  forkOf?: string;
   spawnedBy?: string;
   kind: "direct" | "group" | "global" | "unknown";
   label?: string;
@@ -77,4 +78,9 @@ export type SessionsPatchResult = SessionsPatchResultBase<SessionEntry> & {
     modelProvider?: string;
     model?: string;
   };
+};
+
+export type SessionsForkResult = SessionsPatchResultBase<SessionEntry> & {
+  sourceKey: string;
+  entry: SessionEntry;
 };

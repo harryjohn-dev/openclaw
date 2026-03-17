@@ -95,10 +95,11 @@ describe("gateway hooks helpers", () => {
   });
 
   test("normalizeAgentPayload defaults + validates channel", () => {
-    const ok = normalizeAgentPayload({ message: "hello" });
+    const ok = normalizeAgentPayload({ message: "hello", forkMainSession: true });
     expect(ok.ok).toBe(true);
     if (ok.ok) {
       expect(ok.value.sessionKey).toBeUndefined();
+      expect(ok.value.forkMainSession).toBe(true);
       expect(ok.value.channel).toBe("last");
       expect(ok.value.name).toBe("Hook");
       expect(ok.value.deliver).toBe(true);

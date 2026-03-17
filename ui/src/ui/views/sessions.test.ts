@@ -1,5 +1,5 @@
 import { render } from "lit";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SessionsListResult } from "../types.ts";
 import { renderSessions, type SessionsProps } from "./sessions.ts";
 
@@ -38,6 +38,7 @@ function buildProps(result: SessionsListResult): SessionsProps {
     onRefresh: () => undefined,
     onPatch: () => undefined,
     onDelete: () => undefined,
+    onFork: () => undefined,
   };
 }
 
@@ -110,5 +111,34 @@ describe("sessions view", () => {
     const selects = container.querySelectorAll("select");
     const fast = selects[1] as HTMLSelectElement | undefined;
     expect(fast?.value).toBe("on");
+  });
+
+  it("invokes fork from the row action menu", async () => {
+    const onFork = vi.fn();
+    const container = document.createElement("div");
+    render(
+      renderSessions(
+        buildProps(buildResult({ key: "agent:main:main", kind: "direct", updatedAt: Date.now() })),
+      ),
+      container,
+    );
+    render(
+      renderSessions({
+        ...buildProps(
+          buildResult({ key: "agent:main:main", kind: "direct", updatedAt: Date.now() }),
+        ),
+        actionsOpenKey: "agent:main:main",
+        onFork,
+      }),
+      container,
+    );
+    await Promise.resolve();
+
+    const forkButton = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === "Fork session",
+    );
+    expect(forkButton).toBeTruthy();
+    forkButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(onFork).toHaveBeenCalledWith("agent:main:main");
   });
 });

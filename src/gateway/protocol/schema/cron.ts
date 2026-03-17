@@ -24,6 +24,7 @@ function cronAgentTurnPayloadSchema(params: { message: TSchema }) {
 const CronSessionTargetSchema = Type.Union([
   Type.Literal("main"),
   Type.Literal("isolated"),
+  Type.Literal("fork-main"),
   Type.Literal("current"),
   Type.String({ pattern: "^session:.+" }),
 ]);

@@ -63,6 +63,7 @@ export type {
   GatewayAgentRow,
   GatewaySessionRow,
   GatewaySessionsDefaults,
+  SessionsForkResult,
   SessionsListResult,
   SessionsPatchResult,
   SessionsPreviewEntry,
@@ -938,6 +939,7 @@ export function listSessionsFromStore(params: {
       const model = resolvedModel.model ?? DEFAULT_MODEL;
       return {
         key,
+        forkOf: entry?.forkOf,
         spawnedBy: entry?.spawnedBy,
         entry,
         kind: classifySessionKey(key, entry),

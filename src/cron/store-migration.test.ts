@@ -130,4 +130,25 @@ describe("normalizeStoredCronJobs", () => {
     expect(jobs[0]?.payload).toMatchObject({ kind: "agentTurn", message: "ping" });
     expect(jobs[1]?.payload).toMatchObject({ kind: "systemEvent", text: "pong" });
   });
+
+  it("preserves sessionTarget fork-main and does not overwrite to isolated", () => {
+    const jobs = [
+      {
+        id: "fork-main-job",
+        name: "Memory dump",
+        enabled: true,
+        wakeMode: "now",
+        schedule: { kind: "every", everyMs: 300_000, anchorMs: 1 },
+        payload: { kind: "agentTurn", message: "Summarise this session" },
+        sessionTarget: "fork-main",
+        delivery: { mode: "none" },
+        state: {},
+      },
+    ] as Array<Record<string, unknown>>;
+
+    const result = normalizeStoredCronJobs(jobs);
+
+    expect(result.mutated).toBe(false);
+    expect(jobs[0]?.sessionTarget).toBe("fork-main");
+  });
 });

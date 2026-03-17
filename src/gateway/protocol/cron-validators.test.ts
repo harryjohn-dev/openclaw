@@ -21,11 +21,18 @@ describe("cron protocol validators", () => {
     expect(validateCronAddParams(minimalAddParams)).toBe(true);
   });
 
-  it("accepts current and custom session targets", () => {
+  it("accepts current, fork-main, and custom session targets", () => {
     expect(
       validateCronAddParams({
         ...minimalAddParams,
         sessionTarget: "current",
+        payload: { kind: "agentTurn", message: "tick" },
+      }),
+    ).toBe(true);
+    expect(
+      validateCronAddParams({
+        ...minimalAddParams,
+        sessionTarget: "fork-main",
         payload: { kind: "agentTurn", message: "tick" },
       }),
     ).toBe(true);

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deleteSession, deleteSessionAndRefresh, type SessionsState } from "./sessions.ts";
+import {
+  deleteSession,
+  deleteSessionAndRefresh,
+  forkSession,
+  type SessionsState,
+} from "./sessions.ts";
 
 type RequestFn = (method: string, params?: unknown) => Promise<unknown>;
 
@@ -100,5 +105,53 @@ describe("deleteSession", () => {
 
     expect(deleted).toBe(false);
     expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe("forkSession", () => {
+  it("forks a session and refreshes the list", async () => {
+    const request = vi.fn(async (method: string, params?: unknown) => {
+      if (method === "sessions.fork") {
+        expect(params).toEqual({ sourceKey: "agent:main:main" });
+        return {
+          ok: true,
+          key: "agent:main:fork:1",
+          sourceKey: "agent:main:main",
+          entry: { sessionId: "fork-1", forkOf: "agent:main:main" },
+        };
+      }
+      if (method === "sessions.list") {
+        return undefined;
+      }
+      throw new Error(`unexpected method: ${method}`);
+    });
+    const state = createState(request);
+
+    const forked = await forkSession(state, "agent:main:main");
+
+    expect(forked?.key).toBe("agent:main:fork:1");
+    expect(request).toHaveBeenNthCalledWith(1, "sessions.fork", {
+      sourceKey: "agent:main:main",
+    });
+    expect(request).toHaveBeenNthCalledWith(2, "sessions.list", {
+      includeGlobal: true,
+      includeUnknown: true,
+    });
+    expect(state.sessionsError).toBeNull();
+  });
+
+  it("stores the error when forking fails", async () => {
+    const request = vi.fn(async (method: string) => {
+      if (method === "sessions.fork") {
+        throw new Error("fork boom");
+      }
+      throw new Error(`unexpected method: ${method}`);
+    });
+    const state = createState(request);
+
+    const forked = await forkSession(state, "agent:main:main");
+
+    expect(forked).toBeNull();
+    expect(state.sessionsError).toContain("fork boom");
   });
 });

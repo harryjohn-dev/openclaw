@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { SessionManager } from "@mariozechner/pi-coding-agent";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { WebSocket } from "ws";
 import { DEFAULT_PROVIDER } from "../agents/defaults.js";
@@ -149,6 +150,8 @@ let harness: GatewayServerHarness;
 let sharedSessionStoreDir: string;
 let sessionStoreCaseSeq = 0;
 
+type AppendMessage = Parameters<SessionManager["appendMessage"]>[0];
+
 beforeAll(async () => {
   harness = await startGatewayServerHarness();
   sharedSessionStoreDir = await fs.mkdtemp(path.join(os.tmpdir(), "openclaw-sessions-"));
@@ -175,6 +178,19 @@ async function writeSingleLineSession(dir: string, sessionId: string, content: s
     `${JSON.stringify({ role: "user", content })}\n`,
     "utf-8",
   );
+}
+
+async function writeForkableSession(dir: string, sessionId: string, messages: AppendMessage[]) {
+  const transcriptPath = path.join(dir, `${sessionId}.jsonl`);
+  await fs.writeFile(
+    transcriptPath,
+    `${JSON.stringify({ type: "session", version: 1, id: sessionId })}\n`,
+    "utf-8",
+  );
+  const manager = SessionManager.open(transcriptPath);
+  for (const message of messages) {
+    manager.appendMessage(message);
+  }
 }
 
 async function seedActiveMainSession() {
@@ -614,6 +630,122 @@ describe("gateway server sessions", () => {
     expect(entry?.items[1]?.text).toContain("call weather");
 
     ws.close();
+  });
+
+  test("sessions.fork creates a branched session with fork lineage", async () => {
+    const { dir } = await createSessionStoreDir();
+    const now = Date.now();
+    await writeForkableSession(dir, "sess-main", [
+      {
+        role: "user",
+        content: [{ type: "text", text: "hello from main" }],
+      } as AppendMessage,
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "hello from assistant" }],
+      } as AppendMessage,
+    ]);
+    await writeSessionStore({
+      entries: {
+        main: {
+          sessionId: "sess-main",
+          updatedAt: now,
+          label: "source",
+          thinkingLevel: "low",
+        },
+      },
+    });
+
+    const { ws } = await openClient();
+    const forked = await rpcReq<{
+      ok: true;
+      key: string;
+      sourceKey: string;
+      entry: {
+        sessionId: string;
+        forkOf?: string;
+        thinkingLevel?: string;
+        spawnedBy?: string;
+        label?: string;
+      };
+    }>(ws, "sessions.fork", {
+      sourceKey: "main",
+      targetKey: "snapshot",
+    });
+    expect(forked.ok).toBe(true);
+    expect(forked.payload?.sourceKey).toBe("agent:main:main");
+    expect(forked.payload?.key).toBe("agent:main:snapshot");
+    expect(forked.payload?.entry.forkOf).toBe("agent:main:main");
+    expect(forked.payload?.entry.thinkingLevel).toBe("low");
+    expect(forked.payload?.entry.spawnedBy).toBeUndefined();
+    expect(forked.payload?.entry.label).toBeUndefined();
+
+    const listed = await rpcReq<{
+      ok: true;
+      sessions: Array<{ key: string; forkOf?: string; label?: string }>;
+    }>(ws, "sessions.list", {
+      includeGlobal: true,
+      includeUnknown: true,
+    });
+    expect(listed.ok).toBe(true);
+    expect(listed.payload?.sessions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "agent:main:snapshot",
+          forkOf: "agent:main:main",
+        }),
+      ]),
+    );
+
+    const forkedHistory = await rpcReq<{
+      ok: true;
+      messages: Array<{ role?: string; content?: unknown }>;
+    }>(ws, "sessions.get", { key: "agent:main:snapshot" });
+    expect(forkedHistory.ok).toBe(true);
+    expect((forkedHistory.payload?.messages ?? []).length).toBeGreaterThanOrEqual(2);
+  });
+
+  test("sessions.fork when target already exists returns error and leaves no orphan transcript", async () => {
+    const { dir } = await createSessionStoreDir();
+    const now = Date.now();
+    await writeForkableSession(dir, "sess-main", [
+      {
+        role: "user",
+        content: [{ type: "text", text: "hello" }],
+      } as AppendMessage,
+      {
+        role: "assistant",
+        content: [{ type: "text", text: "hi" }],
+      } as AppendMessage,
+    ]);
+    await writeSessionStore({
+      entries: {
+        main: {
+          sessionId: "sess-main",
+          updatedAt: now,
+          label: "source",
+        },
+      },
+    });
+
+    const { ws } = await openClient();
+    const first = await rpcReq<
+      { ok: true; key: string } | { ok: false; error: { message?: string } }
+    >(ws, "sessions.fork", { sourceKey: "main", targetKey: "snapshot" });
+    expect(first.ok).toBe(true);
+    const transcriptFilesBefore = (await fs.readdir(dir)).filter((f) => f.endsWith(".jsonl"));
+    expect(transcriptFilesBefore.length).toBe(2);
+
+    const second = await rpcReq<{ ok: true } | { ok: false; error: { message?: string } }>(
+      ws,
+      "sessions.fork",
+      { sourceKey: "main", targetKey: "snapshot" },
+    );
+    expect(second.ok).toBe(false);
+    expect(second.error?.message ?? "").toContain("session already exists");
+
+    const transcriptFilesAfter = (await fs.readdir(dir)).filter((f) => f.endsWith(".jsonl"));
+    expect(transcriptFilesAfter.length).toBe(2);
   });
 
   test("sessions.reset recomputes model from defaults instead of stale runtime model", async () => {

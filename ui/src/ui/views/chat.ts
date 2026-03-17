@@ -95,6 +95,7 @@ export type ChatProps = {
   onAbort?: () => void;
   onQueueRemove: (id: string) => void;
   onNewSession: () => void;
+  onForkSession: () => void;
   onClearHistory?: () => void;
   agentsList: {
     agents: Array<{ id: string; name?: string; identity?: { name?: string; avatarUrl?: string } }>;
@@ -1284,6 +1285,14 @@ export function renderChat(props: ChatProps) {
               canAbort
                 ? nothing
                 : html`
+                    <button
+                      class="btn-ghost"
+                      @click=${props.onForkSession}
+                      title="Fork session"
+                      aria-label="Fork session"
+                    >
+                      ${icons.gitBranch}
+                    </button>
                     <button
                       class="btn-ghost"
                       @click=${props.onNewSession}

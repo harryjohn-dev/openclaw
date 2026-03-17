@@ -222,7 +222,7 @@ function normalizeSessionTarget(raw: unknown) {
   }
   const trimmed = raw.trim();
   const lower = trimmed.toLowerCase();
-  if (lower === "main" || lower === "isolated" || lower === "current") {
+  if (lower === "main" || lower === "isolated" || lower === "fork-main" || lower === "current") {
     return lower;
   }
   // Support custom session IDs with "session:" prefix
@@ -499,9 +499,11 @@ export function normalizeCronJobInput(
     const payload = isRecord(next.payload) ? next.payload : null;
     const payloadKind = payload && typeof payload.kind === "string" ? payload.kind : "";
     const sessionTarget = typeof next.sessionTarget === "string" ? next.sessionTarget : "";
-    // Support "isolated", custom session IDs (session:xxx), and resolved "current" as isolated-like targets
+    // Support isolated-like targets, custom session IDs (session:xxx), and
+    // resolved "current" as isolated-like targets.
     const isIsolatedAgentTurn =
       sessionTarget === "isolated" ||
+      sessionTarget === "fork-main" ||
       sessionTarget === "current" ||
       sessionTarget.startsWith("session:") ||
       (sessionTarget === "" && payloadKind === "agentTurn");

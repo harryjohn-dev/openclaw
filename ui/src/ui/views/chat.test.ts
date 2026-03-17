@@ -190,6 +190,7 @@ function createProps(overrides: Partial<ChatProps> = {}): ChatProps {
     onSend: () => undefined,
     onQueueRemove: () => undefined,
     onNewSession: () => undefined,
+    onForkSession: () => undefined,
     agentsList: null,
     currentAgentId: "",
     onAgentChange: () => undefined,
@@ -545,6 +546,25 @@ describe("chat view", () => {
     newSessionButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(onNewSession).toHaveBeenCalledTimes(1);
     expect(container.textContent).not.toContain("Stop");
+  });
+
+  it("shows a fork session button when aborting is unavailable", () => {
+    const container = document.createElement("div");
+    const onForkSession = vi.fn();
+    render(
+      renderChat(
+        createProps({
+          canAbort: false,
+          onForkSession,
+        }),
+      ),
+      container,
+    );
+
+    const forkButton = container.querySelector<HTMLButtonElement>('button[title="Fork session"]');
+    expect(forkButton).not.toBeUndefined();
+    forkButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(onForkSession).toHaveBeenCalledTimes(1);
   });
 
   it("shows sender labels from sanitized gateway messages instead of generic You", () => {
